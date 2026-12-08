@@ -122,7 +122,9 @@ export function getChromePath(name) {
   const meta = getMetadata(name);
   if (meta) return new URL(meta, window.location).pathname;
   const [, site = '', lang] = window.location.pathname
-    .match(/^(\/content\/[^/]+)?(?:\/([a-z]{2}(?:-[a-z]{2})?)(?=[/.]|$))?/i);
+    // site: /content plus its site folder (/content/saudiaeds on AEM author); a page directly
+    // under /content (the workspace preview's root page) is not a site folder
+    .match(/^(\/content(?=\/|$)(?:\/[^/.]+(?=\/))?)?(?:\/([a-z]{2}(?:-[a-z]{2})?)(?=[/.]|$))?/i);
   return `${site}${lang ? `/${lang}` : ''}/${name}`;
 }
 
