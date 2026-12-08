@@ -8,12 +8,17 @@ Each page maps to /content/saudiaeds/<path> (the site root, paths.json). The fil
 each page's jcr:content: installing replaces that page's content (its sections, blocks and page
 properties) and never touches its child pages, other pages, assets or the page node itself.
 
+With --whole, the filter covers each whole page instead (default mode: replace): installing
+creates the page if it is missing (or is not a proper page) and replaces it if it exists — use it
+for pages without child pages, such as the root page, nav and footer.
+
 With --new <root>, the pages are new to AEM: the package holds the pages, the pages between
 <root> and them (minimal, titled after their folder) and every DAM image the pages reference
 (from the local content), all with filter mode merge — installing creates what is missing and
 never changes or removes anything that already exists (pages or assets).
 
 usage: python3 tools/aem-packages/build-page-package.py <name> <page path>...
+       python3 tools/aem-packages/build-page-package.py <name> --whole <page path>...
        python3 tools/aem-packages/build-page-package.py <name> --new <root> <page path>...
        e.g. build-page-package.py homepage en/index
             build-page-package.py explore --new en/explore en/explore/<folder>/<page> …
@@ -34,6 +39,9 @@ if len(sys.argv) < 3:
     sys.exit(__doc__)
 name, args = sys.argv[1], sys.argv[2:]
 new_root = None
+whole = args[:1] == ['--whole']
+if whole:
+    args = args[1:]
 if args[:1] == ['--new']:
     new_root, args = args[1].strip('/'), args[2:]
 pages = [p.strip('/') for p in args]
@@ -82,7 +90,7 @@ if new_root:
     filters = f'    <filter root="{SITE}/{new_root}" mode="merge"/>\n' + ''.join(
         f'    <filter root="{d}" mode="merge"/>\n' for d in dam_folders)
 else:
-    filters = ''.join(f'    <filter root="{SITE}/{p}/jcr:content"/>\n' for p in pages)
+    filters = ''.join(f'    <filter root="{SITE}/{p}{"" if whole else "/jcr:content"}"/>\n' for p in pages)
 files['META-INF/vault/filter.xml'] = (
     f'<?xml version="1.0" encoding="UTF-8"?>\n<workspaceFilter version="1.0">\n{filters}</workspaceFilter>\n')
 files['META-INF/vault/properties.xml'] = f'''<?xml version="1.0" encoding="utf-8" standalone="no"?>
@@ -91,7 +99,7 @@ files['META-INF/vault/properties.xml'] = f'''<?xml version="1.0" encoding="utf-8
 <entry key="name">saudiaeds-pages-{name}</entry>
 <entry key="group">{GROUP}</entry>
 <entry key="version">{version}</entry>
-<entry key="description">{f"New pages under {SITE}/{new_root} (merge: existing pages and assets are not changed) with their images" if new_root else "Page content (jcr:content only)"} for {', '.join(f'{SITE}/{p}' for p in pages)}, converted from the migrated pages.</entry>
+<entry key="description">{f"New pages under {SITE}/{new_root} (merge: existing pages and assets are not changed) with their images" if new_root else "Whole pages (created or replaced)" if whole else "Page content (jcr:content only)"} for {', '.join(f'{SITE}/{p}' for p in pages)}, converted from the migrated pages.</entry>
 <entry key="packageType">content</entry>
 <entry key="requiresRoot">false</entry>
 <entry key="allowIndexDefinitions">false</entry>
@@ -110,4 +118,4 @@ if new_root:
     print(f'  {SITE}/{new_root} (merge): {len(pages)} pages, {len(binaries)} images')
 else:
     for p in pages:
-        print(f'  {SITE}/{p}/jcr:content')
+        print(f'  {SITE}/{p}{"" if whole else "/jcr:content"}')
